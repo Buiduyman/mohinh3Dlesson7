@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lesson 7: Square Roots &amp; Square Root Expressions (3D Interactive)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 & OrbitControls (Reliable Non-Module UMD Scripts) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f7fb;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Subtle grid canvas backdrop */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #f8fafc;
+      background-image:
+        radial-gradient(circle at 30% 45%, rgba(99, 102, 241, 0.08), transparent 55%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Clean Mathematical Typography */
+    .math-font {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .rad {
+      display: inline-flex;
+      align-items: baseline;
+      white-space: nowrap;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .rad-sym {
+      font-weight: 700;
+      margin-right: 1px;
+    }
+
+    .rad-bar {
+      border-top: 1.8px solid currentColor;
+      padding: 0 2px;
+      display: inline-block;
+      line-height: 1.15;
+    }
+
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-size: 0.85em;
+      line-height: 1.05;
+      margin: 0 2px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .frac-num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 3px;
+    }
+
+    .frac-den {
+      padding: 0 3px;
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.7);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.55);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.8);
+    }
+
+    /* Audio Soundwave Indicator */
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1.25); }
+    }
+    .wave-bar {
+      display: inline-block;
+      width: 3px;
+      height: 12px;
+      background-color: currentColor;
+      border-radius: 2px;
+      animation: wavePulse 0.65s infinite ease-in-out;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+
+    /* Projected 3D Labels */
+    .node-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      z-index: 6;
+    }
+    .node-badge:hover {
+      transform: translate(-50%, -56%) scale(1.06);
+    }
+
+    /* 3D Flashcard Flip Mechanics */
+    .flashcard-scene {
+      perspective: 1100px;
+    }
+    .flashcard-card {
+      position: relative;
+      width: 100%;
+      min-height: 245px;
+      transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+    .flashcard-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Scene Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Projected 3D Node Badges Layer -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Top Navigation & Language / Speech Controls -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl px-3.5 py-2.5">
+    <!-- Brand & Lesson Title -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-orange-500 text-white flex items-center justify-center font-extrabold text-lg shadow-md shrink-0">
+        &radic;A
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+            Math 9 • 3D Interactive
+          </span>
+          <span id="speaking-badge" class="hidden items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="ml-1" id="speaking-text">Speaking...</span>
+          </span>
+        </div>
+        <h1 id="header-title" class="text-sm sm:text-base font-extrabold text-slate-800 leading-tight mt-0.5">
+          Lesson 7: Square Roots &amp; Square Root Expressions
+        </h1>
+      </div>
+    </div>
+
+    <!-- Language Mode, Speech & View Controls -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Language Switcher -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Language Mode">
+        <button type="button" data-action="set-lang" data-lang="en" id="btn-lang-en" class="lang-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          🇬🇧 English
+        </button>
+        <button type="button" data-action="set-lang" data-lang="bi" id="btn-lang-bi" class="lang-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-sm">
+          🌐 Song ngữ (EN-VI)
+        </button>
+        <button type="button" data-action="set-lang" data-lang="vi" id="btn-lang-vi" class="lang-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          🇻🇳 Tiếng Việt
+        </button>
+      </div>
+
+      <!-- Speech Rate Button -->
+      <button type="button" data-action="toggle-rate" id="btn-rate" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition" title="Toggle reading speed / Đổi tốc độ đọc">
+        <span>🔊</span>
+        <span id="rate-label">1.0x</span>
+      </button>
+
+      <!-- Auto-Read Toggle -->
+      <button type="button" data-action="toggle-autoread" id="btn-autoread" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-xs font-bold shadow-xs transition" title="Auto-read when clicking cards / Tự động đọc khi chọn">
+        <span>🎙️</span>
+        <span id="autoread-label">Auto: ON</span>
+      </button>
+
+      <!-- Reset 3D Camera -->
+      <button type="button" data-action="reset-camera" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition" title="Reset 3D View / Đặt lại góc nhìn">
+        <span>🎯</span>
+        <span class="hidden sm:inline" id="btn-reset-label">Reset View</span>
+      </button>
+
+      <!-- Drawer Toggle -->
+      <button type="button" data-action="toggle-drawer" id="btn-toggle-drawer" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+        <span id="drawer-toggle-icon">📖</span>
+        <span id="drawer-toggle-label">Hide Panel</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Bottom-Left 3D Island Navigation Bar -->
+  <nav id="bottom-nav" class="fixed bottom-3 left-3 z-20 flex flex-col gap-1.5 max-w-[calc(100vw-1.5rem)] lg:max-w-[54vw]">
+    <div class="flex flex-wrap items-center gap-1.5 bg-white/92 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/90 shadow-lg">
+      <button type="button" data-action="focus-node" data-node="core" id="nav-core" class="node-nav-btn px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 bg-indigo-600 text-white shadow-sm transition">
+        <span>🌐</span> <span data-en="Overview" data-vi="Tổng quan">Overview</span>
+      </button>
+      <button type="button" data-action="focus-node" data-node="roots" id="nav-roots" class="node-nav-btn px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition">
+        <span>🟠</span> <span data-en="1. Square Roots" data-vi="1. Căn bậc hai">1. Square Roots</span>
+      </button>
+      <button type="button" data-action="focus-node" data-node="expr" id="nav-expr" class="node-nav-btn px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition">
+        <span>🔵</span> <span data-en="2. Expressions" data-vi="2. Căn thức">2. Expressions</span>
+      </button>
+      <button type="button" data-action="focus-node" data-node="identity" id="nav-identity" class="node-nav-btn px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+        <span>🟢</span> <span data-en="3. Identity" data-vi="3. Hằng đẳng thức">3. Identity</span>
+      </button>
+      <button type="button" data-action="focus-node" data-node="vocab" id="nav-vocab" class="node-nav-btn px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition">
+        <span>🟣</span> <span data-en="4. Vocab Cards" data-vi="4. Thẻ Từ Vựng">4. Vocab Cards</span>
+      </button>
+      <button type="button" data-action="focus-node" data-node="lab" id="nav-lab" class="node-nav-btn px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+        <span>🧪</span> <span data-en="5. 3D Lab" data-vi="5. Phòng TN 3D">5. 3D Lab</span>
+      </button>
+    </div>
+    <div id="hint-bar" class="hidden sm:flex items-center gap-2 text-[11px] font-medium text-slate-600 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-xl border border-slate-200/80 w-fit shadow-xs">
+      🖱️ Drag to rotate 360° • Scroll to zoom • Click any 3D island or speaker 🔊 to listen
+    </div>
+  </nav>
+
+  <!-- Right Side Interactive Learning & Flashcard Drawer -->
+  <aside id="study-drawer" class="fixed top-20 bottom-3 right-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[440px] lg:w-[480px] bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-2xl rounded-3xl flex flex-col overflow-hidden transition-transform duration-300 ease-out">
+    <!-- Drawer Header -->
+    <div id="drawer-header" class="px-5 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-between gap-3 shrink-0">
+      <div>
+        <span id="drawer-badge" class="text-[11px] font-extrabold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">
+          3D Mind Map Hub
+        </span>
+        <h2 id="drawer-title" class="text-base sm:text-lg font-extrabold mt-1 leading-snug">
+          Lesson 7: Square Roots &amp; Square Root Expressions
+        </h2>
+        <p id="drawer-subtitle" class="text-xs text-white/90 font-medium">
+          Bài 7: Căn bậc hai và Căn thức bậc hai
+        </p>
+      </div>
+      <button type="button" data-action="read-section" class="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white px-3 py-2 rounded-xl text-xs font-bold backdrop-blur-sm transition shadow-sm shrink-0" title="Read entire section aloud">
+        <span>🔊</span>
+        <span id="read-all-label">Read All</span>
+      </button>
+    </div>
+
+    <!-- Drawer Scrollable Body -->
+    <div id="drawer-content" class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 space-y-4">
+      <!-- Content dynamically rendered by JS -->
+    </div>
+  </aside>
+
+  <!-- Toast Notification Box (No alert() used) -->
+  <div id="toast-box" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700">
+    Notification
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CURRICULUM DATA (100% ALIGNED WITH THE 3 BILINGUAL LESSON 7 IMAGES)
+      // =========================================================================
+      const LESSON_DATA = {
+        core: {
+          id: 'core',
+          headerGradient: 'from-indigo-600 via-purple-600 to-pink-600',
+          badgeEn: '3D Mind Map Hub',
+          badgeVi: 'Trung tâm Sơ đồ Tư duy 3D',
+          titleEn: 'Lesson 7: Square Roots & Square Root Expressions',
+          titleVi: 'Bài 7: Căn bậc hai và Căn thức bậc hai',
+          cards: [
+            {
+              id: 'core-intro',
+              tagEn: '3D Interactive Guide',
+              tagVi: 'Hướng dẫn học cùng mô hình 3D',
+              enHtml: 'Explore the <strong>4 orbiting 3D knowledge islands</strong> around the central <span class="math-font font-bold text-indigo-700">&radic;A</span> core. Click any island, floating 3D vocabulary card, or speaker button <span class="font-bold">🔊</span> to hear natural English pronunciation.',
+              viHtml: 'Khám phá <strong>4 hòn đảo kiến thức 3D xoay quanh</strong> khối trung tâm <span class="math-font font-bold text-indigo-700">&radic;A</span>. Bấm vào bất kỳ đảo 3D, thẻ từ vựng 3D hoặc biểu tượng loa <span class="font-bold">🔊</span> để nghe phát âm tiếng Anh chuẩn xác.',
+              speakEn: 'Welcome to Lesson 7: Square Roots and Square Root Expressions. Click any of the four orbiting 3D islands or vocabulary flashcards to explore definitions, formulas, and hear English pronunciation.',
+              speakVi: 'Chào mừng các em đến với Bài 7: Căn bậc hai và Căn thức bậc hai. Hãy nhấn vào 4 hòn đảo kiến thức 3D hoặc các thẻ từ vựng để khám phá định nghĩa, công thức và nghe phát âm chuẩn.'
+            },
+            {
+              id: 'core-pillars',
+              tagEn: 'Lesson 7 Summary (3 Main Branches)',
+              tagVi: 'Tóm tắt 3 nhánh kiến thức trọng tâm',
+              enHtml: `
+                <ul class="space-y-2 text-sm">
+                  <li>🟠 <strong>Square Roots:</strong> Definition of <span class="rad font-bold text-orange-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> (<span class="math-font">a &ge; 0</span>) &amp; principal square root.</li>
+                  <li>🔵 <strong>Square Root Expressions:</strong> General form <span class="rad font-bold text-sky-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span> is defined when <span class="math-font">A &ge; 0</span>.</li>
+                  <li>🟢 <strong>Identity &amp; Properties:</strong> <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> <span class="math-font font-bold">= |A|</span> &amp; comparison rule.</li>
+                  <li>🟣 <strong>Math Vocabulary:</strong> 8 essential English math terms with IPA &amp; audio.</li>
+                </ul>`,
+              viHtml: `
+                <ul class="space-y-2 text-sm">
+                  <li>🟠 <strong>Căn bậc hai:</strong> Định nghĩa <span class="rad font-bold text-orange-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> (<span class="math-font">a &ge; 0</span>) &amp; căn bậc hai số học.</li>
+                  <li>🔵 <strong>Căn thức bậc hai:</strong> Dạng tổng quát <span class="rad font-bold text-sky-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span> xác định khi <span class="math-font">A &ge; 0</span>.</li>
+                  <li>🟢 <strong>Hằng đẳng thức &amp; Tính chất:</strong> <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> <span class="math-font font-bold">= |A|</span> &amp; quy tắc so sánh.</li>
+                  <li>🟣 <strong>Từ vựng Toán tiếng Anh:</strong> 8 thuật ngữ cốt lõi kèm phiên âm IPA &amp; phát âm.</li>
+                </ul>`,
+              speakEn: 'Lesson 7 covers four main areas: Square roots and principal square roots; square root expressions defined when A is greater than or equal to zero; the core identity square root of A squared equals absolute value of A; and eight key math vocabulary terms.',
+              speakVi: 'Bài 7 gồm bốn phần chính: Căn bậc hai và căn bậc hai số học; căn thức bậc hai xác định khi A lớn hơn hoặc bằng 0; hằng đẳng thức căn bậc hai của A bình phương bằng giá trị tuyệt đối của A; và tám thuật ngữ từ vựng toán tiếng Anh.'
+            }
+          ],
+          showLab: true,
+          showQuiz: false
+        },
+
+        roots: {
+          id: 'roots',
+          headerGradient: 'from-orange-500 to-amber-600',
+          badgeEn: 'Island 1 • Orange Node',
+          badgeVi: 'Đảo 1 • Khối Cam',
+          titleEn: 'Square Roots (Căn bậc hai)',
+          titleVi: 'Căn bậc hai (Square Roots)',
+          cards: [
+            {
+              id: 'r-def',
+              tagEn: 'Definition',
+              tagVi: 'Định nghĩa',
+              enHtml: 'A <strong>square root</strong> of a number <span class="math-font font-bold text-orange-700">a &ge; 0</span> is a number <span class="math-font font-bold">x</span> such that <span class="math-font font-bold text-orange-700">x<sup>2</sup> = a</span>.',
+              viHtml: '<strong>Căn bậc hai</strong> của một số <span class="math-font font-bold text-orange-700">a &ge; 0</span> là số <span class="math-font font-bold">x</span> sao cho <span class="math-font font-bold text-orange-700">x<sup>2</sup> = a</span>.',
+              speakEn: 'Definition: A square root of a number a greater than or equal to zero is a number x such that x squared equals a.',
+              speakVi: 'Định nghĩa: Căn bậc hai của một số a lớn hơn hoặc bằng 0 là số x sao cho x bình phương bằng a.'
+            },
+            {
+              id: 'r-pos',
+              tagEn: 'Positive Numbers (a > 0)',
+              tagVi: 'Số dương (a > 0)',
+              enHtml: 'A positive number <span class="math-font font-bold">a</span> has <strong>exactly two square roots</strong>: <span class="rad font-bold text-orange-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> (<strong>principal square root</strong>) and <span class="math-font font-bold text-orange-700">-<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span></span> (opposite numbers).<br><span class="text-xs text-slate-500 mt-1.5 inline-block">Example: <span class="math-font">16</span> has two square roots: <span class="math-font font-bold">4</span> and <span class="math-font font-bold">-4</span>, because <span class="math-font">4<sup>2</sup> = 16</span> and <span class="math-font">(-4)<sup>2</sup> = 16</span>.</span>',
+              viHtml: 'Số dương <span class="math-font font-bold">a</span> có <strong>đúng 2 căn bậc hai</strong>: <span class="rad font-bold text-orange-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> (<strong>căn bậc hai số học</strong>) và <span class="math-font font-bold text-orange-700">-<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span></span> (hai số đối nhau).<br><span class="text-xs text-slate-500 mt-1.5 inline-block">Ví dụ: <span class="math-font">16</span> có hai căn bậc hai là <span class="math-font font-bold">4</span> và <span class="math-font font-bold">-4</span>, vì <span class="math-font">4<sup>2</sup> = 16</span> và <span class="math-font">(-4)<sup>2</sup> = 16</span>.</span>',
+              speakEn: 'A positive number a has exactly two square roots: the principal square root of a, and negative square root of a. For example, 16 has two square roots: 4 and negative 4.',
+              speakVi: 'Số dương a có đúng 2 căn bậc hai: căn bậc hai số học của a và âm căn bậc hai của a. Ví dụ: số 16 có hai căn bậc hai là 4 và âm 4.'
+            },
+            {
+              id: 'r-zero-neg',
+              tagEn: 'Zero & Negative Numbers',
+              tagVi: 'Số 0 và Số âm',
+              enHtml: '• The number <strong>0</strong> has <strong>one</strong> square root, which is <span class="math-font font-bold">0</span> (<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">0</span></span> = 0).<br>• A <strong>negative number</strong> (<span class="math-font">a &lt; 0</span>) has <strong>no square root</strong>.',
+              viHtml: '• <strong>Số 0</strong> có một căn bậc hai là <span class="math-font font-bold">0</span> (<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">0</span></span> = 0).<br>• <strong>Số âm</strong> (<span class="math-font">a &lt; 0</span>) <strong>không có căn bậc hai</strong>.',
+              speakEn: 'The number zero has exactly one square root, which is zero. A negative number has no square root.',
+              speakVi: 'Số 0 có một căn bậc hai là 0. Số âm không có căn bậc hai.'
+            }
+          ],
+          showLab: true,
+          showQuiz: false
+        },
+
+        expr: {
+          id: 'expr',
+          headerGradient: 'from-sky-500 to-blue-600',
+          badgeEn: 'Island 2 • Blue Node',
+          badgeVi: 'Đảo 2 • Khối Xanh Dương',
+          titleEn: 'Square Root Expressions (Căn thức bậc hai)',
+          titleVi: 'Căn thức bậc hai (Square Root Expressions)',
+          cards: [
+            {
+              id: 'e-form',
+              tagEn: 'General Form',
+              tagVi: 'Dạng tổng quát',
+              enHtml: 'General form: <span class="rad text-lg font-bold text-sky-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span>, where <span class="math-font font-bold">A</span> is an algebraic expression. <span class="math-font font-bold">A</span> is called the <strong>radicand</strong>.',
+              viHtml: 'Dạng tổng quát: <span class="rad text-lg font-bold text-sky-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span>, với <span class="math-font font-bold">A</span> là một biểu thức đại số. <span class="math-font font-bold">A</span> được gọi là <strong>biểu thức lấy căn (biểu thức dưới dấu căn)</strong>.',
+              speakEn: 'General form: square root of A, where A is an algebraic expression. A is called the radicand.',
+              speakVi: 'Dạng tổng quát: căn bậc hai của A, trong đó A là một biểu thức đại số, gọi là biểu thức lấy căn.'
+            },
+            {
+              id: 'e-cond',
+              tagEn: 'Defined Condition',
+              tagVi: 'Điều kiện xác định',
+              enHtml: '<span class="rad font-bold text-sky-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span> is <strong>defined</strong> (meaningful) when <span class="math-font font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">A &ge; 0</span>.',
+              viHtml: '<span class="rad font-bold text-sky-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span> <strong>xác định (có nghĩa)</strong> khi <span class="math-font font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">A &ge; 0</span>.',
+              speakEn: 'Defined condition: The square root of A is defined when A is greater than or equal to zero.',
+              speakVi: 'Điều kiện xác định: Căn bậc hai của A xác định hay có nghĩa khi A lớn hơn hoặc bằng 0.'
+            },
+            {
+              id: 'e-ex',
+              tagEn: 'Worked Example & Squaring Property',
+              tagVi: 'Ví dụ minh họa & Bình phương căn thức',
+              enHtml: '• <strong>Example:</strong> <span class="rad font-bold"><span class="rad-sym">&radic;</span><span class="rad-bar">2x + 1</span></span> is defined when <span class="math-font">2x + 1 &ge; 0 &hArr; x &ge; -<span class="frac"><span class="frac-num">1</span><span class="frac-den">2</span></span></span>.<br>• <strong>Property:</strong> For <span class="math-font">A &ge; 0</span>, <span class="math-font font-bold text-sky-700">(<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span>)<sup>2</sup> = A</span>.',
+              viHtml: '• <strong>Ví dụ:</strong> <span class="rad font-bold"><span class="rad-sym">&radic;</span><span class="rad-bar">2x + 1</span></span> xác định khi <span class="math-font">2x + 1 &ge; 0 &hArr; x &ge; -<span class="frac"><span class="frac-num">1</span><span class="frac-den">2</span></span></span>.<br>• <strong>Tính chất:</strong> Với <span class="math-font">A &ge; 0</span> thì <span class="math-font font-bold text-sky-700">(<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span>)<sup>2</sup> = A</span>.',
+              speakEn: 'Example: The square root of 2x plus 1 is defined when 2x plus 1 is greater than or equal to zero, which means x is greater than or equal to negative one half. Also, for A greater than or equal to zero, the square root of A, all squared, equals A.',
+              speakVi: 'Ví dụ: Căn bậc hai của 2x cộng 1 xác định khi 2x cộng 1 lớn hơn hoặc bằng 0, tương đương x lớn hơn hoặc bằng âm một phần hai. Với A lớn hơn hoặc bằng 0, bình phương của căn bậc hai của A bằng A.'
+            }
+          ],
+          showLab: false,
+          showQuiz: true
+        },
+
+        identity: {
+          id: 'identity',
+          headerGradient: 'from-emerald-500 to-green-600',
+          badgeEn: 'Island 3 • Green Node',
+          badgeVi: 'Đảo 3 • Khối Xanh Lá',
+          titleEn: 'Identity & Properties (Hằng đẳng thức)',
+          titleVi: 'Hằng đẳng thức & Tính chất',
+          cards: [
+            {
+              id: 'i-core',
+              tagEn: 'Core Identity',
+              tagVi: 'Hằng đẳng thức cốt lõi',
+              enHtml: 'For every algebraic expression <span class="math-font font-bold">A</span>:<br><div class="my-2 text-center text-xl font-extrabold text-emerald-700 bg-emerald-50 py-2 rounded-xl border border-emerald-200"><span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> <span class="math-font">= |A|</span></div>',
+              viHtml: 'Với mọi biểu thức đại số <span class="math-font font-bold">A</span>:<br><div class="my-2 text-center text-xl font-extrabold text-emerald-700 bg-emerald-50 py-2 rounded-xl border border-emerald-200"><span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> <span class="math-font">= |A|</span></div>',
+              speakEn: 'Core identity: For every algebraic expression A, the square root of A squared equals the absolute value of A.',
+              speakVi: 'Hằng đẳng thức cốt lõi: Với mọi biểu thức đại số A, căn bậc hai của A bình phương bằng giá trị tuyệt đối của A.'
+            },
+            {
+              id: 'i-abs',
+              tagEn: 'Removing Absolute Value',
+              tagVi: 'Quy tắc phá trị tuyệt đối',
+              enHtml: '• <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1"></span> <span class="math-font font-bold">|A| = A</span> &nbsp;(if <span class="math-font font-bold text-emerald-700">A &ge; 0</span>)<br>• <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span> <span class="math-font font-bold">|A| = -A</span> &nbsp;(if <span class="math-font font-bold text-rose-600">A &lt; 0</span>)<br><span class="text-xs text-slate-500 mt-1.5 inline-block">Example: <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">(-5)<sup>2</sup></span></span> = |-5| = 5.</span>',
+              viHtml: '• <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1"></span> <span class="math-font font-bold">|A| = A</span> &nbsp;(nếu <span class="math-font font-bold text-emerald-700">A &ge; 0</span>)<br>• <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span> <span class="math-font font-bold">|A| = -A</span> &nbsp;(nếu <span class="math-font font-bold text-rose-600">A &lt; 0</span>)<br><span class="text-xs text-slate-500 mt-1.5 inline-block">Ví dụ: <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">(-5)<sup>2</sup></span></span> = |-5| = 5.</span>',
+              speakEn: 'Removing absolute value: The absolute value of A equals A if A is greater than or equal to zero, and equals negative A if A is less than zero. For example, the square root of negative 5 squared equals the absolute value of negative 5, which is 5.',
+              speakVi: 'Quy tắc phá trị tuyệt đối: Giá trị tuyệt đối của A bằng A nếu A lớn hơn hoặc bằng 0, và bằng trừ A nếu A nhỏ hơn 0. Ví dụ: căn bậc hai của âm 5 bình phương bằng giá trị tuyệt đối của âm 5 và bằng 5.'
+            },
+            {
+              id: 'i-comp',
+              tagEn: 'Comparison Property',
+              tagVi: 'Tính chất so sánh',
+              enHtml: 'If <span class="math-font font-bold text-emerald-700">0 &le; a &lt; b</span> then <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> <span class="math-font font-bold">&lt;</span> <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">b</span></span>.<br><span class="text-xs text-slate-500 mt-1.5 inline-block">Example: Since <span class="math-font">4 &lt; 9</span>, <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">4</span></span> &lt; <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">9</span></span> (<span class="math-font">2 &lt; 3</span>).</span>',
+              viHtml: 'Với <span class="math-font font-bold text-emerald-700">0 &le; a &lt; b</span> thì <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> <span class="math-font font-bold">&lt;</span> <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">b</span></span>.<br><span class="text-xs text-slate-500 mt-1.5 inline-block">Ví dụ: Vì <span class="math-font">4 &lt; 9</span> nên <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">4</span></span> &lt; <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">9</span></span> (<span class="math-font">2 &lt; 3</span>).</span>',
+              speakEn: 'Comparison property: If zero is less than or equal to a and a is less than b, then the square root of a is less than the square root of b.',
+              speakVi: 'Tính chất so sánh: Với hai số không âm a nhỏ hơn b thì căn bậc hai số học của a nhỏ hơn căn bậc hai số học của b.'
+            }
+          ],
+          showLab: false,
+          showQuiz: true
+        },
+
+        vocab: {
+          id: 'vocab',
+          headerGradient: 'from-purple-600 to-fuchsia-600',
+          badgeEn: 'Island 4 • Purple Node',
+          badgeVi: 'Đảo 4 • Khối Tím',
+          titleEn: 'Math Vocabulary IPA Flashcards',
+          titleVi: 'Bộ Thẻ Từ Vựng Toán Tiếng Anh (IPA + Đọc)',
+          cards: [],
+          vocabList: [
+            {
+              num: 1,
+              en: 'square root',
+              ipa: '/skweər ruːt/',
+              vi: 'căn bậc hai',
+              formulaHtml: 'x<sup>2</sup> = a (a &ge; 0) &rArr; x = &plusmn;<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span>',
+              exEn: '16 has two square roots: 4 and -4.',
+              exVi: 'Số 16 có hai căn bậc hai là 4 và -4.',
+              gradient: 'from-rose-500 to-pink-600',
+              badgeBg: 'bg-rose-500'
+            },
+            {
+              num: 2,
+              en: 'principal square root',
+              ipa: '/ˈprɪn.sə.pəl skweər ruːt/',
+              vi: 'căn bậc hai số học',
+              formulaHtml: '<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> &ge; 0 &nbsp;(with a &ge; 0)',
+              exEn: 'The principal square root of 16 is 4.',
+              exVi: 'Căn bậc hai số học của 16 là 4.',
+              gradient: 'from-emerald-500 to-teal-600',
+              badgeBg: 'bg-emerald-500'
+            },
+            {
+              num: 3,
+              en: 'square root expression',
+              ipa: '/skweər ruːt ɪkˈspreʃ.ən/',
+              vi: 'căn thức bậc hai',
+              formulaHtml: '<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span> &nbsp;(A is an algebraic expression)',
+              exEn: '√(2x + 1) is a square root expression.',
+              exVi: '√(2x + 1) là một căn thức bậc hai.',
+              gradient: 'from-sky-500 to-blue-600',
+              badgeBg: 'bg-sky-500'
+            },
+            {
+              num: 4,
+              en: 'radicand',
+              ipa: '/ˈræd.ɪ.kænd/',
+              vi: 'biểu thức dưới dấu căn',
+              formulaHtml: 'In <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span>, <strong>A</strong> is the radicand',
+              exEn: 'In √(2x + 1), the radicand is 2x + 1.',
+              exVi: 'Trong √(2x + 1), biểu thức dưới dấu căn là 2x + 1.',
+              gradient: 'from-amber-500 to-orange-600',
+              badgeBg: 'bg-amber-500'
+            },
+            {
+              num: 5,
+              en: 'defined condition',
+              ipa: '/dɪˈfaɪnd kənˈdɪʃ.ən/',
+              vi: 'điều kiện xác định',
+              formulaHtml: '<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A</span></span> is defined &hArr; A &ge; 0',
+              exEn: 'The defined condition of √(x - 3) is x ≥ 3.',
+              exVi: 'Điều kiện xác định của √(x - 3) là x ≥ 3.',
+              gradient: 'from-teal-500 to-cyan-600',
+              badgeBg: 'bg-teal-500'
+            },
+            {
+              num: 6,
+              en: 'absolute value',
+              ipa: '/ˈæb.sə.luːt ˈvæl.juː/',
+              vi: 'giá trị tuyệt đối',
+              formulaHtml: '|A| = A (if A &ge; 0); &nbsp;|A| = -A (if A &lt; 0)',
+              exEn: 'The absolute value of -5 is 5.',
+              exVi: 'Giá trị tuyệt đối của -5 bằng 5.',
+              gradient: 'from-purple-500 to-indigo-600',
+              badgeBg: 'bg-purple-500'
+            },
+            {
+              num: 7,
+              en: 'identity',
+              ipa: '/aɪˈden.tə.ti/',
+              vi: 'hằng đẳng thức',
+              formulaHtml: '<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> = |A|',
+              exEn: 'Use the identity √(A²) = |A| to simplify.',
+              exVi: 'Áp dụng hằng đẳng thức √(A²) = |A| để rút gọn.',
+              gradient: 'from-lime-600 to-green-600',
+              badgeBg: 'bg-lime-600'
+            },
+            {
+              num: 8,
+              en: 'opposite numbers',
+              ipa: '/ˈɒp.ə.zɪt ˈnʌm.bərz/',
+              vi: 'hai số đối nhau',
+              formulaHtml: '<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> &nbsp;and&nbsp; -<span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> &nbsp;(sum = 0)',
+              exEn: '√a and -√a are two opposite numbers.',
+              exVi: '√a và -√a là hai số đối nhau.',
+              gradient: 'from-blue-600 to-indigo-700',
+              badgeBg: 'bg-blue-500'
+            }
+          ],
+          showLab: false,
+          showQuiz: true
+        },
+
+        lab: {
+          id: 'lab',
+          headerGradient: 'from-amber-500 via-orange-500 to-rose-500',
+          badgeEn: 'Interactive 3D Geometry Lab',
+          badgeVi: 'Phòng Thí Nghiệm Hình Học 3D',
+          titleEn: '3D Square Area & Identity Simulator',
+          titleVi: 'Mô phỏng Trực quan Diện tích & Hằng đẳng thức',
+          cards: [
+            {
+              id: 'lab-guide',
+              tagEn: 'Live 3D Sync',
+              tagVi: 'Đồng bộ mô hình 3D trực tiếp',
+              enHtml: 'Drag the sliders below to observe how the <strong>3D orange square tile</strong> in the scene changes its side length <span class="rad font-bold text-amber-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> as area <span class="math-font font-bold">a</span> varies, and test the identity <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> <span class="math-font font-bold">= |A|</span>.',
+              viHtml: 'Kéo các thanh trượt bên dưới để quan sát <strong>khối hình vuông 3D màu cam</strong> thay đổi độ dài cạnh <span class="rad font-bold text-amber-700"><span class="rad-sym">&radic;</span><span class="rad-bar">a</span></span> theo diện tích <span class="math-font font-bold">a</span>, và kiểm nghiệm hằng đẳng thức <span class="rad font-bold text-emerald-700"><span class="rad-sym">&radic;</span><span class="rad-bar">A<sup>2</sup></span></span> <span class="math-font font-bold">= |A|</span>.',
+              speakEn: 'Use the interactive sliders to change square area a and watch the 3D square tile resize in real time, or test the core identity square root of A squared equals the absolute value of A.',
+              speakVi: 'Hãy kéo thanh trượt để thay đổi diện tích hình vuông a và quan sát mô hình 3D thay đổi kích thước cạnh, hoặc kiểm tra hằng đẳng thức căn bậc hai của A bình phương bằng giá trị tuyệt đối của A.'
+            }
+          ],
+          showLab: true,
+          showQuiz: true
+        }
+      };
+
+      const QUIZ_QUESTIONS = [
+        {
+          qEn: '1. What are the square roots of 25?',
+          qVi: '1. Các căn bậc hai của 25 là số nào?',
+          options: [
+            { en: 'Only 5', vi: 'Chỉ có 5', correct: false },
+            { en: '5 and -5', vi: '5 và -5', correct: true },
+            { en: '625 and -625', vi: '625 và -625', correct: false }
+          ],
+          expEn: 'Correct! 25 > 0 has two opposite square roots: 5 and -5.',
+          expVi: 'Chính xác! Số dương 25 có hai căn bậc hai đối nhau là 5 và -5.'
+        },
+        {
+          qEn: '2. When is √(x - 3) defined?',
+          qVi: '2. Biểu thức √(x - 3) xác định khi nào?',
+          options: [
+            { en: 'x ≥ 3', vi: 'x ≥ 3', correct: true },
+            { en: 'x > 0', vi: 'x > 0', correct: false },
+            { en: 'x ≤ 3', vi: 'x ≤ 3', correct: false }
+          ],
+          expEn: 'Great! The radicand x - 3 ≥ 0 ⇔ x ≥ 3.',
+          expVi: 'Tuyệt vời! Biểu thức dưới dấu căn x - 3 ≥ 0 ⇔ x ≥ 3.'
+        },
+        {
+          qEn: '3. Simplify √((-7)²):',
+          qVi: '3. Rút gọn biểu thức √((-7)²):',
+          options: [
+            { en: '-7', vi: '-7', correct: false },
+            { en: '49', vi: '49', correct: false },
+            { en: '7', vi: '7', correct: true }
+          ],
+          expEn: 'Spot on! √((-7)²) = |-7| = 7.',
+          expVi: 'Chính xác! √((-7)²) = |-7| = 7.'
+        }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE & SAFE TEXT-TO-SPEECH ENGINE
+      // =========================================================================
+      const state = {
+        langMode: 'bi',        // 'en' | 'bi' | 'vi'
+        activeNodeId: 'core',  // 'core' | 'roots' | 'expr' | 'identity' | 'vocab' | 'lab'
+        speechRate: 1.0,
+        autoRead: true,
+        drawerOpen: true,
+        labAreaA: 9,
+        labIdentityA: -4,
+        revealedCards: {},     // cardId -> boolean (for single-card translate button in EN mode)
+        vocabViewMode: 'deck', // 'deck' | 'grid'
+        currentVocabIdx: 0,
+        isDeckFlipped: false,
+        flippedGridCards: {},
+        quizAnswers: {}        // qIdx -> { chosenIdx, isCorrect }
+      };
+
+      let cachedVoices = [];
+      function loadVoices() {
+        if ('speechSynthesis' in window) {
+          cachedVoices = window.speechSynthesis.getVoices();
+        }
+      }
+      if ('speechSynthesis' in window) {
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        if (!box) return;
+        box.textContent = msg;
+        box.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.classList.add('opacity-0');
+        }, 2500);
+      }
+
+      function speakText(text, langCode) {
+        if (!('speechSynthesis' in window)) {
+          showToast('Trình duyệt của bạn không hỗ trợ đọc giọng nói.');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = langCode || 'en-US';
+          utter.rate = state.speechRate;
+          utter.pitch = 1.0;
+
+          if (cachedVoices.length === 0) {
+            cachedVoices = window.speechSynthesis.getVoices();
+          }
+          if (cachedVoices.length > 0) {
+            const prefix = (langCode || 'en').slice(0, 2).toLowerCase();
+            const matched =
+              cachedVoices.find(v => v.lang.toLowerCase() === (langCode || '').toLowerCase()) ||
+              cachedVoices.find(v => v.lang.toLowerCase().startsWith(prefix));
+            if (matched) utter.voice = matched;
+          }
+
+          const badge = document.getElementById('speaking-badge');
+          utter.onstart = () => {
+            if (badge) {
+              badge.classList.remove('hidden');
+              badge.classList.add('flex');
+            }
+          };
+          utter.onend = () => {
+            if (badge) {
+              badge.classList.add('hidden');
+              badge.classList.remove('flex');
+            }
+          };
+          utter.onerror = () => {
+            if (badge) {
+              badge.classList.add('hidden');
+              badge.classList.remove('flex');
+            }
+          };
+
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          showToast('Không thể phát âm thanh trên trình duyệt này.');
+        }
+      }
+
+      function speakCardById(cardId) {
+        const sec = LESSON_DATA[state.activeNodeId];
+        if (!sec || !sec.cards) return;
+        const card = sec.cards.find(c => c.id === cardId);
+        if (!card) return;
+        if (state.langMode === 'vi') {
+          speakText(card.speakVi, 'vi-VN');
+        } else {
+          speakText(card.speakEn, 'en-US');
+        }
+      }
+
+      function speakVocabItem(idx, includeExample) {
+        const item = LESSON_DATA.vocab.vocabList[idx];
+        if (!item) return;
+        if (includeExample) {
+          if (state.langMode === 'vi') {
+            speakText(`${item.en}. Nghĩa tiếng Việt: ${item.vi}. Ví dụ: ${item.exVi}`, 'vi-VN');
+          } else {
+            speakText(`${item.en}. Example: ${item.exEn}`, 'en-US');
+          }
+        } else {
+          speakText(item.en, 'en-US');
+        }
+      }
+
+      function readCurrentSection() {
+        const sec = LESSON_DATA[state.activeNodeId];
+        if (!sec) return;
+        if (state.activeNodeId === 'vocab') {
+          speakVocabItem(state.currentVocabIdx, true);
+          return;
+        }
+        const combined = sec.cards
+          .map(c => (state.langMode === 'vi' ? c.speakVi : c.speakEn))
+          .join(' ');
+        speakText(combined || (state.langMode === 'vi' ? sec.titleVi : sec.titleEn), state.langMode === 'vi' ? 'vi-VN' : 'en-US');
+      }
+
+      // =========================================================================
+      // 3. UI & DRAWER RENDERING (CLEAN DATA-ACTION DELEGATION)
+      // =========================================================================
+      function setLangMode(mode) {
+        state.langMode = mode;
+
+        ['en', 'bi', 'vi'].forEach(m => {
+          const btn = document.getElementById('btn-lang-' + m);
+          if (!btn) return;
+          if (m === mode) {
+            btn.className = 'lang-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-sm';
+          } else {
+            btn.className = 'lang-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
+          }
+        });
+
+        const titleEl = document.getElementById('header-title');
+        if (titleEl) {
+          titleEl.textContent =
+            mode === 'vi'
+              ? 'Bài 7: Căn bậc hai và Căn thức bậc hai (Mô hình 3D)'
+              : mode === 'bi'
+              ? 'Lesson 7: Square Roots & Expressions • Bài 7: Căn bậc hai'
+              : 'Lesson 7: Square Roots & Square Root Expressions';
+        }
+
+        const readAllEl = document.getElementById('read-all-label');
+        if (readAllEl) readAllEl.textContent = mode === 'vi' ? 'Đọc tất cả' : 'Read All';
+
+        const resetEl = document.getElementById('btn-reset-label');
+        if (resetEl) resetEl.textContent = mode === 'vi' ? 'Góc nhìn 3D' : 'Reset View';
+
+        const autoEl = document.getElementById('autoread-label');
+        if (autoEl) {
+          autoEl.textContent = state.autoRead
+            ? mode === 'vi' ? 'Tự đọc: BẬT' : 'Auto: ON'
+            : mode === 'vi' ? 'Tự đọc: TẮT' : 'Auto: OFF';
+        }
+
+        const drawerToggleEl = document.getElementById('drawer-toggle-label');
+        if (drawerToggleEl) {
+          drawerToggleEl.textContent = state.drawerOpen
+            ? mode === 'vi' ? 'Ẩn bảng' : 'Hide Panel'
+            : mode === 'vi' ? 'Mở bảng' : 'Show Panel';
+        }
+
+        document.querySelectorAll('[data-en]').forEach(el => {
+          el.textContent = mode === 'vi' ? el.getAttribute('data-vi') : el.getAttribute('data-en');
+        });
+
+        update3DNodeBadges();
+        renderDrawer();
+      }
+
+      function toggleDrawer() {
+        state.drawerOpen = !state.drawerOpen;
+        const drawer = document.getElementById('study-drawer');
+        const label = document.getElementById('drawer-toggle-label');
+        if (drawer) {
+          drawer.style.transform = state.drawerOpen ? 'translateX(0)' : 'translateX(calc(100% + 1.5rem))';
+        }
+        if (label) {
+          label.textContent = state.drawerOpen
+            ? state.langMode === 'vi' ? 'Ẩn bảng' : 'Hide Panel'
+            : state.langMode === 'vi' ? 'Mở bảng' : 'Show Panel';
+        }
+      }
+
+      function renderDrawer() {
+        const sec = LESSON_DATA[state.activeNodeId] || LESSON_DATA.core;
+        const headerEl = document.getElementById('drawer-header');
+        const badgeEl = document.getElementById('drawer-badge');
+        const titleEl = document.getElementById('drawer-title');
+        const subEl = document.getElementById('drawer-subtitle');
+        const bodyEl = document.getElementById('drawer-content');
+
+        if (!headerEl || !bodyEl) return;
+
+        headerEl.className = `px-5 py-4 bg-gradient-to-r ${sec.headerGradient} text-white flex items-center justify-between gap-3 shrink-0`;
+        badgeEl.textContent = state.langMode === 'vi' ? sec.badgeVi : sec.badgeEn;
+        titleEl.textContent = state.langMode === 'vi' ? sec.titleVi : sec.titleEn;
+        subEl.textContent = state.langMode === 'vi' ? sec.titleEn : sec.titleVi;
+
+        let html = '';
+
+        // 1. Knowledge Cards
+        if (sec.cards && sec.cards.length > 0) {
+          sec.cards.forEach(card => {
+            const isRevealed = !!state.revealedCards[card.id];
+            html += `
+              <article class="bg-slate-50/95 hover:bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs transition-all">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    ${state.langMode === 'vi' ? card.tagVi : card.tagEn}
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    ${state.langMode === 'en' ? `
+                      <button type="button" data-action="toggle-card-trans" data-card-id="${card.id}" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition">
+                        🇻🇳 ${isRevealed ? 'Ẩn dịch' : 'Dịch sang Tiếng Việt'}
+                      </button>
+                    ` : ''}
+                    <button type="button" data-action="speak-card" data-card-id="${card.id}" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-[11px] font-bold shadow-2xs transition">
+                      <span>🔊</span>
+                      <span>${state.langMode === 'vi' ? 'Đọc' : 'Listen'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                ${state.langMode === 'vi' ? `
+                  <div class="text-sm text-slate-800 leading-relaxed">${card.viHtml}</div>
+                ` : `
+                  <div class="text-sm text-slate-800 leading-relaxed">${card.enHtml}</div>
+                `}
+
+                ${(state.langMode === 'bi' || (state.langMode === 'en' && isRevealed)) ? `
+                  <div class="mt-2.5 pt-2.5 border-t border-dashed border-slate-200 text-[13px] text-slate-600 leading-relaxed bg-amber-50/45 rounded-xl px-3 py-2">
+                    <span class="text-[10px] font-extrabold uppercase text-amber-700 mr-1">🇻🇳 Tiếng Việt:</span>
+                    ${card.viHtml}
+                  </div>
+                ` : ''}
+              </article>
+            `;
+          });
+        }
+
+        // 2. Interactive IPA Vocabulary Flashcards (Section 4)
+        if (sec.vocabList) {
+          const list = sec.vocabList;
+          const v = list[state.currentVocabIdx];
+
+          html += `
+            <div class="bg-white rounded-2xl border border-purple-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-purple-950 flex items-center gap-1.5">
+                    <span>🃏</span>
+                    <span>${state.langMode === 'vi' ? 'Thẻ Từ Vựng Toán Tiếng Anh (IPA + Đọc)' : 'Interactive IPA Vocabulary Flashcards'}</span>
+                  </h3>
+                  <p class="text-[11px] text-slate-500">
+                    ${state.langMode === 'vi' ? 'Bấm 🔊 để nghe phát âm • Bấm vào thẻ để lật xem nghĩa & ví dụ' : 'Tap 🔊 to hear pronunciation • Tap card to flip for Vietnamese & example'}
+                  </p>
+                </div>
+                <div class="flex items-center bg-purple-50 p-1 rounded-xl border border-purple-200/80">
+                  <button type="button" data-action="vocab-mode" data-mode="deck" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${state.vocabViewMode === 'deck' ? 'bg-purple-600 text-white shadow-xs' : 'text-purple-800 hover:bg-purple-100'}">
+                    🃏 ${state.langMode === 'vi' ? 'Lật từng thẻ' : 'Flip Deck'}
+                  </button>
+                  <button type="button" data-action="vocab-mode" data-mode="grid" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${state.vocabViewMode === 'grid' ? 'bg-purple-600 text-white shadow-xs' : 'text-purple-800 hover:bg-purple-100'}">
+                    🗂️ ${state.langMode === 'vi' ? 'Cả 8 thẻ' : 'All 8 Cards'}
+                  </button>
+                </div>
+              </div>
+
+              ${state.vocabViewMode === 'deck' ? `
+                <!-- Single Large 3D Flip Flashcard -->
+                <div class="flashcard-scene">
+                  <div id="active-flashcard" class="flashcard-card ${state.isDeckFlipped ? 'is-flipped' : ''}">
+                    <!-- FRONT FACE -->
+                    <div data-action="flip-deck-card" class="flashcard-face cursor-pointer bg-gradient-to-br ${v.gradient} text-white p-5 shadow-lg border border-white/25">
+                      <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider bg-black/20 px-2.5 py-1 rounded-full">
+                          Card ${v.num} / ${list.length} • EN + IPA
+                        </span>
+                        <button type="button" data-action="speak-vocab" data-idx="${state.currentVocabIdx}" data-full="0" class="flex items-center gap-1.5 bg-white text-slate-900 hover:bg-amber-100 active:scale-95 px-3 py-1.5 rounded-xl text-xs font-extrabold shadow-md transition">
+                          <span>🔊</span>
+                          <span>${state.langMode === 'vi' ? 'Đọc từ' : 'Pronounce'}</span>
+                        </button>
+                      </div>
+
+                      <div class="my-auto text-center py-2">
+                        <div class="text-2xl sm:text-[26px] font-extrabold tracking-tight drop-shadow-xs">
+                          ${v.en}
+                        </div>
+                        <div class="mt-2 inline-block font-mono text-sm sm:text-base bg-black/25 px-3.5 py-1 rounded-xl text-amber-200 border border-white/15">
+                          ${v.ipa}
+                        </div>
+                        ${state.langMode === 'bi' ? `
+                          <div class="mt-2 text-xs font-semibold text-white/95">
+                            (${v.vi})
+                          </div>
+                        ` : ''}
+                      </div>
+
+                      <div class="flex items-center justify-between text-[11px] text-white/90 pt-2 border-t border-white/20">
+                        <span>👆 ${state.langMode === 'vi' ? 'Chạm vào thẻ để lật mặt sau' : 'Click card to flip for Vietnamese & formula'}</span>
+                        <span class="font-bold">↻ Flip</span>
+                      </div>
+                    </div>
+
+                    <!-- BACK FACE -->
+                    <div data-action="flip-deck-card" class="flashcard-face flashcard-back cursor-pointer bg-slate-900 text-white p-5 shadow-lg border-2 border-purple-400">
+                      <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider bg-purple-600/70 text-purple-100 px-2.5 py-1 rounded-full border border-purple-400/40">
+                          🇻🇳 ${state.langMode === 'vi' ? 'Nghĩa & Ví dụ' : 'Meaning & Example'}
+                        </span>
+                        <button type="button" data-action="speak-vocab" data-idx="${state.currentVocabIdx}" data-full="1" class="flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-95 px-3 py-1.5 rounded-xl text-xs font-extrabold shadow-md transition">
+                          <span>🔊</span>
+                          <span>${state.langMode === 'vi' ? 'Đọc ví dụ' : 'Read Example'}</span>
+                        </button>
+                      </div>
+
+                      <div class="my-auto space-y-2 text-center py-1">
+                        <div class="text-xl font-extrabold text-amber-300">
+                          ${v.vi}
+                        </div>
+                        <div class="text-xs font-mono text-slate-300">
+                          ${v.en} &bull; ${v.ipa}
+                        </div>
+                        <div class="bg-white/10 rounded-xl py-1.5 px-3 font-mono text-xs sm:text-sm text-emerald-300 font-bold border border-white/10">
+                          ${v.formulaHtml}
+                        </div>
+                        <div class="text-xs text-slate-200 leading-snug bg-black/35 rounded-xl p-2">
+                          <p class="font-semibold text-white">“${v.exEn}”</p>
+                          <p class="text-slate-400 mt-0.5">${v.exVi}</p>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-white/15">
+                        <span>👆 ${state.langMode === 'vi' ? 'Chạm để lật lại mặt trước' : 'Click to flip back'}</span>
+                        <span class="font-bold text-purple-300">↺ Front</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Deck Controls -->
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <button type="button" data-action="prev-vocab" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition active:scale-95">
+                    &larr; ${state.langMode === 'vi' ? 'Trước' : 'Prev'}
+                  </button>
+                  <div class="flex items-center gap-1 flex-wrap justify-center">
+                    ${list.map((item, idx) => `
+                      <button type="button" data-action="select-vocab" data-idx="${idx}" class="w-6 h-6 rounded-lg text-[11px] font-extrabold transition ${idx === state.currentVocabIdx ? 'bg-purple-600 text-white scale-110 shadow-xs' : 'bg-slate-100 hover:bg-purple-100 text-slate-600'}">
+                        ${item.num}
+                      </button>
+                    `).join('')}
+                  </div>
+                  <button type="button" data-action="next-vocab" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-xs transition active:scale-95">
+                    ${state.langMode === 'vi' ? 'Tiếp' : 'Next'} &rarr;
+                  </button>
+                </div>
+              ` : `
+                <!-- All 8 Mini Flippable Cards Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${list.map((item, idx) => {
+                    const isFlipped = !!state.flippedGridCards[idx];
+                    return `
+                      <div data-action="flip-grid-card" data-idx="${idx}" class="cursor-pointer rounded-2xl p-3 border transition-all shadow-2xs hover:shadow-md ${isFlipped ? 'bg-slate-900 text-white border-purple-400' : 'bg-slate-50/90 hover:bg-purple-50/70 text-slate-900 border-slate-200'}">
+                        <div class="flex items-center justify-between gap-1.5 mb-1.5">
+                          <span class="w-5 h-5 rounded-full ${item.badgeBg} text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                            ${item.num}
+                          </span>
+                          <div class="flex items-center gap-1">
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${isFlipped ? 'bg-purple-600 text-white' : 'bg-slate-200/80 text-slate-600'}">
+                              ${isFlipped ? 'VI' : 'EN/IPA'}
+                            </span>
+                            <button type="button" data-action="speak-vocab" data-idx="${idx}" data-full="0" class="w-7 h-7 rounded-lg ${isFlipped ? 'bg-amber-400 text-slate-950' : 'bg-white border border-slate-200 text-indigo-700 hover:bg-indigo-600 hover:text-white'} flex items-center justify-center text-xs shadow-2xs transition" title="Pronounce">
+                              🔊
+                            </button>
+                          </div>
+                        </div>
+
+                        ${!isFlipped ? `
+                          <div>
+                            <div class="font-extrabold text-sm text-slate-900 leading-snug">${item.en}</div>
+                            <div class="text-[11px] font-mono text-purple-700 mt-0.5">${item.ipa}</div>
+                            <div class="mt-2 pt-1.5 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
+                              <span class="font-semibold text-slate-600">${state.langMode === 'en' ? 'Tap to flip' : item.vi}</span>
+                              <span class="text-purple-600 font-bold">↻</span>
+                            </div>
+                          </div>
+                        ` : `
+                          <div>
+                            <div class="font-extrabold text-sm text-amber-300 leading-snug">${item.vi}</div>
+                            <div class="text-[11px] font-mono text-emerald-300 mt-1">${item.formulaHtml}</div>
+                            <div class="text-[10px] text-slate-300 mt-1 leading-tight">${state.langMode === 'vi' ? item.exVi : item.exEn}</div>
+                          </div>
+                        `}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          `;
+        }
+
+        // 3. Interactive 3D Geometric Square & Identity Lab
+        if (sec.showLab) {
+          const a = state.labAreaA;
+          const isValidA = a >= 0;
+          const sqrtVal = isValidA ? Math.sqrt(a) : null;
+          const sqrtStr = isValidA ? (Number.isInteger(sqrtVal) ? String(sqrtVal) : sqrtVal.toFixed(2)) : 'Undefined';
+          const idA = state.labIdentityA;
+          const absVal = Math.abs(idA);
+
+          html += `
+            <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-4 shadow-lg border border-indigo-500/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                  🧪 ${state.langMode === 'vi' ? 'Phòng thí nghiệm Hình học 3D' : 'Interactive 3D Geometry Lab'}
+                </span>
+                <span class="text-[11px] bg-white/10 px-2 py-0.5 rounded-full text-indigo-200">Live 3D Sync</span>
+              </div>
+
+              <!-- Slider 1: Square Area a -> Side √a -->
+              <div class="bg-white/10 rounded-xl p-3">
+                <div class="flex items-center justify-between text-xs font-bold mb-1">
+                  <span>${state.langMode === 'vi' ? '1. Diện tích hình vuông a (xem khối vuông 3D ở giữa):' : '1. Square Area a (watch 3D orange tile):'}</span>
+                  <span class="math-font text-amber-300 text-sm">a = ${a}</span>
+                </div>
+                <input type="range" id="slider-lab-a" min="-4" max="16" step="1" value="${a}" class="w-full accent-amber-400 cursor-pointer my-1" />
+                <div class="mt-1.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                  ${isValidA ? `
+                    <span class="text-emerald-300 font-semibold">
+                      ✅ ${state.langMode === 'vi' ? 'Cạnh' : 'Side'}: <span class="rad font-bold text-white"><span class="rad-sym">&radic;</span><span class="rad-bar">${a}</span></span> <span class="math-font font-bold text-white">= ${sqrtStr}</span>
+                      ${a > 0 ? `<span class="text-slate-300 ml-1">(Roots: &plusmn;${sqrtStr})</span>` : ''}
+                    </span>
+                    <button type="button" data-action="speak-lab-a" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold">🔊 Read</button>
+                  ` : `
+                    <span class="text-rose-300 font-semibold">
+                      ❌ ${state.langMode === 'vi' ? 'Số âm (a < 0) không có căn bậc hai!' : 'Negative number (a < 0) has NO square root!'}
+                    </span>
+                    <button type="button" data-action="speak-lab-a" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold">🔊 Read</button>
+                  `}
+                </div>
+              </div>
+
+              <!-- Slider 2: Core Identity √(A²) = |A| -->
+              <div class="bg-white/10 rounded-xl p-3">
+                <div class="flex items-center justify-between text-xs font-bold mb-1">
+                  <span>${state.langMode === 'vi' ? '2. Kiểm nghiệm hằng đẳng thức √(A²) = |A|:' : '2. Test Core Identity √(A²) = |A|:'}</span>
+                  <span class="math-font text-sky-300 text-sm">A = ${idA}</span>
+                </div>
+                <input type="range" id="slider-lab-id" min="-10" max="10" step="1" value="${idA}" class="w-full accent-sky-400 cursor-pointer my-1" />
+                <div class="mt-1.5 text-xs math-font bg-black/35 p-2.5 rounded-lg text-center text-emerald-300 font-bold">
+                  <span class="rad"><span class="rad-sym">&radic;</span><span class="rad-bar">(${idA})<sup>2</sup></span></span> = |${idA}| = <span class="text-amber-300 text-sm">${absVal}</span>
+                  <span class="block font-sans text-[11px] font-normal text-slate-300 mt-1">
+                    ${idA >= 0
+                      ? (state.langMode === 'vi' ? `Vì A = ${idA} ≥ 0 nên |A| = A = ${absVal}` : `Since A = ${idA} ≥ 0, |A| = A = ${absVal}`)
+                      : (state.langMode === 'vi' ? `Vì A = ${idA} < 0 nên |A| = -A = -(${idA}) = ${absVal}` : `Since A = ${idA} < 0, |A| = -A = -(${idA}) = ${absVal}`)
+                    }
+                  </span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // 4. Quick Check Practice Quiz
+        if (sec.showQuiz) {
+          html += `
+            <div class="bg-amber-50/90 rounded-2xl border border-amber-200 p-4 shadow-xs">
+              <h3 class="text-sm font-extrabold text-amber-900 mb-2.5 flex items-center gap-1.5">
+                <span>🎯</span>
+                <span>${state.langMode === 'vi' ? 'Kiểm tra nhanh (Quick Check)' : 'Quick Check Practice'}</span>
+              </h3>
+              <div class="space-y-3">
+                ${QUIZ_QUESTIONS.map((q, qIdx) => {
+                  const ans = state.quizAnswers[qIdx];
+                  return `
+                    <div class="bg-white rounded-xl p-3 border border-amber-100">
+                      <p class="text-xs font-bold text-slate-800 mb-2">
+                        ${state.langMode === 'vi' ? q.qVi : (state.langMode === 'bi' ? `${q.qEn} <span class="text-slate-500 font-normal">(${q.qVi})</span>` : q.qEn)}
+                      </p>
+                      <div class="grid grid-cols-3 gap-1.5">
+                        ${q.options.map((opt, oIdx) => {
+                          let btnCls = 'px-2 py-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 text-xs font-bold text-slate-700 bg-slate-50 transition';
+                          if (ans && ans.chosenIdx === oIdx) {
+                            btnCls = ans.isCorrect
+                              ? 'px-2 py-1.5 rounded-lg border border-emerald-600 text-xs font-bold text-white bg-emerald-500 transition'
+                              : 'px-2 py-1.5 rounded-lg border border-rose-600 text-xs font-bold text-white bg-rose-500 transition';
+                          }
+                          return `
+                            <button type="button" data-action="answer-quiz" data-q="${qIdx}" data-o="${oIdx}" class="${btnCls}">
+                              ${state.langMode === 'vi' ? opt.vi : opt.en}
+                            </button>
+                          `;
+                        }).join('')}
+                      </div>
+                      ${ans ? `
+                        <p class="mt-2 text-[11px] font-semibold ${ans.isCorrect ? 'text-emerald-700' : 'text-rose-600'}">
+                          ${ans.isCorrect
+                            ? (state.langMode === 'vi' ? q.expVi : q.expEn)
+                            : (state.langMode === 'vi' ? 'Chưa đúng, hãy thử chọn đáp án khác nhé!' : 'Not quite! Try another option.')}
+                        </p>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        bodyEl.innerHTML = html;
+
+        // Bind Range Sliders cleanly after DOM injection
+        const sliderA = document.getElementById('slider-lab-a');
+        if (sliderA) {
+          sliderA.addEventListener('input', (e) => {
+            updateLabArea(parseInt(e.target.value, 10));
+          });
+        }
+        const sliderId = document.getElementById('slider-lab-id');
+        if (sliderId) {
+          sliderId.addEventListener('input', (e) => {
+            updateLabIdentity(parseInt(e.target.value, 10));
+          });
+        }
+      }
+
+      // =========================================================================
+      // 4. THREE.JS 3D SCENE (HIGH-DPI CANVAS TEXTURES + 4 ISLANDS + 8 PLAQUES)
+      // =========================================================================
+      let scene, camera, renderer, controls, raycaster, mouse;
+      let interactiveMeshes = [];
+      let nodeGroups = {};
+      let badgeElements = {};
+      let vocab3DPlaques = [];
+      let dynamicSquareMesh = null;
+      let cameraTargetPos = new THREE.Vector3(-2.4, 4.8, 12.2);
+      let controlsTargetPos = new THREE.Vector3(1.4, 0, 0);
+      let isCameraTransitioning = false;
+
+      const NODE_CONFIGS = [
+        {
+          id: 'core',
+          pos: new THREE.Vector3(0, 0.3, 0),
+          camOffset: new THREE.Vector3(-2.4, 4.8, 12.2),
+          color: 0x4f46e5,
+          badgeColor: 'bg-indigo-600 text-white border-indigo-200',
+          labelEn: 'LESSON 7: √A',
+          labelVi: 'BÀI 7: CĂN BẬC HAI'
+        },
+        {
+          id: 'roots',
+          pos: new THREE.Vector3(-4.5, 1.35, -2.1),
+          camOffset: new THREE.Vector3(-5.2, 3.4, 4.4),
+          color: 0xf97316,
+          badgeColor: 'bg-orange-500 text-white border-orange-200',
+          labelEn: '1. Square Roots (√a)',
+          labelVi: '1. Căn bậc hai'
+        },
+        {
+          id: 'expr',
+          pos: new THREE.Vector3(-3.9, -0.75, 3.4),
+          camOffset: new THREE.Vector3(-4.8, 1.9, 8.9),
+          color: 0x0ea5e9,
+          badgeColor: 'bg-sky-600 text-white border-sky-200',
+          labelEn: '2. Expressions (√A)',
+          labelVi: '2. Căn thức bậc hai'
+        },
+        {
+          id: 'identity',
+          pos: new THREE.Vector3(3.7, -0.7, 3.2),
+          camOffset: new THREE.Vector3(2.8, 1.9, 8.7),
+          color: 0x10b981,
+          badgeColor: 'bg-emerald-600 text-white border-emerald-200',
+          labelEn: '3. Identity √(A²)=|A|',
+          labelVi: '3. Hằng đẳng thức'
+        },
+        {
+          id: 'vocab',
+          pos: new THREE.Vector3(3.9, 1.45, -2.3),
+          camOffset: new THREE.Vector3(3.0, 3.6, 4.1),
+          color: 0x9333ea,
+          badgeColor: 'bg-purple-600 text-white border-purple-200',
+          labelEn: '4. Vocab Flashcards',
+          labelVi: '4. Thẻ Từ Vựng IPA'
+        }
+      ];
+
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function createCubeFaceTexture(mainText, subText, bgColor, accentColor) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        drawRoundedRectPath(ctx, 16, 16, 480, 480, 64);
+        ctx.fill();
+
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = accentColor;
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 108px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mainText, 256, 215);
+
+        ctx.fillStyle = accentColor;
+        ctx.font = 'bold 36px "Inter", sans-serif';
+        ctx.fillText(subText, 256, 355);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function fitCanvasText(ctx, text, maxWidth, startFontSize, fontFamily, fontWeight) {
+        let size = startFontSize;
+        while (size > 16) {
+          ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+          if (ctx.measureText(text).width <= maxWidth) break;
+          size -= 2;
+        }
+        return size;
+      }
+
+      function createVocabPlaqueTexture(item, isHighlighted) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 280;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = isHighlighted ? '#fef9c3' : '#ffffff';
+        drawRoundedRectPath(ctx, 10, 10, 492, 260, 36);
+        ctx.fill();
+
+        ctx.lineWidth = isHighlighted ? 14 : 8;
+        ctx.strokeStyle = isHighlighted ? '#d97706' : '#9333ea';
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // English term (auto-fitted to prevent overflow)
+        ctx.fillStyle = '#1e1b4b';
+        fitCanvasText(ctx, item.en, 450, 40, '"Inter", sans-serif', 'bold');
+        ctx.fillText(item.en, 256, 84);
+
+        // IPA phonetic (auto-fitted)
+        ctx.fillStyle = '#7e22ce';
+        fitCanvasText(ctx, item.ipa, 450, 28, '"JetBrains Mono", monospace', 'bold');
+        ctx.fillText(item.ipa, 256, 146);
+
+        // Vietnamese meaning
+        ctx.fillStyle = '#334155';
+        fitCanvasText(ctx, item.vi, 450, 28, '"Inter", sans-serif', '600');
+        ctx.fillText(item.vi, 256, 208);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function init3D() {
+        if (typeof THREE === 'undefined') {
+          showToast('Không thể tải thư viện 3D. Vui lòng kiểm tra kết nối mạng.');
+          return;
+        }
+
+        const container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.copy(cameraTargetPos);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.appendChild(renderer.domElement);
+
+        if (typeof THREE.OrbitControls !== 'undefined') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.06;
+          controls.target.copy(controlsTargetPos);
+          controls.minDistance = 4.5;
+          controls.maxDistance = 22;
+          controls.addEventListener('start', () => {
+            isCameraTransitioning = false;
+          });
+        }
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(8, 14, 10);
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0x818cf8, 0.65, 25);
+        pointLight.position.set(0, 4, 0);
+        scene.add(pointLight);
+
+        // Floor Grid
+        const gridHelper = new THREE.GridHelper(22, 22, 0xcbd5e1, 0xe2e8f0);
+        gridHelper.position.y = -2.4;
+        scene.add(gridHelper);
+
+        build3DNodes();
+        buildDynamicSquareTile();
+        build3DNodeBadges();
+
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+
+        renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown);
+        window.addEventListener('resize', onWindowResize);
+      }
+
+      function build3DNodes() {
+        NODE_CONFIGS.forEach(cfg => {
+          const group = new THREE.Group();
+          group.position.copy(cfg.pos);
+          group.userData.baseY = cfg.pos.y;
+
+          if (cfg.id === 'core') {
+            const tex = createCubeFaceTexture('√A', 'LESSON 7', '#ffffff', '#4f46e5');
+            const mesh = new THREE.Mesh(
+              new THREE.BoxGeometry(1.85, 1.85, 1.85),
+              new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.08 })
+            );
+            mesh.userData = { nodeId: cfg.id };
+            group.add(mesh);
+            interactiveMeshes.push(mesh);
+
+            const ring1 = new THREE.Mesh(
+              new THREE.TorusGeometry(1.75, 0.05, 16, 64),
+              new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 })
+            );
+            ring1.rotation.x = Math.PI / 3;
+            group.add(ring1);
+
+            const ring2 = new THREE.Mesh(
+              new THREE.TorusGeometry(1.95, 0.04, 16, 64),
+              new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3 })
+            );
+            ring2.rotation.y = Math.PI / 4;
+            group.add(ring2);
+
+            group.userData.rings = [ring1, ring2];
+          } else {
+            // Platform Island
+            const island = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.15, 0.9, 0.32, 32),
+              new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.3, metalness: 0.12 })
+            );
+            island.userData = { nodeId: cfg.id };
+            group.add(island);
+            interactiveMeshes.push(island);
+
+            // Floating Symbol Emblem
+            let sym = '√a';
+            let sub = 'ROOTS';
+            if (cfg.id === 'expr') { sym = 'A≥0'; sub = 'DEFINED'; }
+            if (cfg.id === 'identity') { sym = '|A|'; sub = 'IDENTITY'; }
+            if (cfg.id === 'vocab') { sym = 'IPA'; sub = 'VOCAB'; }
+
+            const hexStr = '#' + cfg.color.toString(16).padStart(6, '0');
+            const emblemTex = createCubeFaceTexture(sym, sub, '#ffffff', hexStr);
+            const emblem = new THREE.Mesh(
+              new THREE.BoxGeometry(1.05, 1.05, 1.05),
+              new THREE.MeshStandardMaterial({ map: emblemTex, roughness: 0.25 })
+            );
+            emblem.position.y = 1.02;
+            emblem.userData = { nodeId: cfg.id };
+            group.add(emblem);
+            interactiveMeshes.push(emblem);
+            group.userData.emblem = emblem;
+
+            // Connection beam to central core
+            const beamGeo = new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(0, 0.3, 0),
+              cfg.pos
+            ]);
+            const beamMat = new THREE.LineBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.55 });
+            scene.add(new THREE.Line(beamGeo, beamMat));
+
+            // 8 Orbiting 3D Vocabulary Flashcards around Purple Island
+            if (cfg.id === 'vocab') {
+              build3DVocabPlaques(group);
+            }
+          }
+
+          scene.add(group);
+          nodeGroups[cfg.id] = group;
+        });
+      }
+
+      function build3DVocabPlaques(vocabGroup) {
+        vocab3DPlaques = [];
+        const list = LESSON_DATA.vocab.vocabList;
+        const radius = 2.08;
+
+        list.forEach((item, idx) => {
+          const angle = (idx / list.length) * Math.PI * 2;
+          const tex = createVocabPlaqueTexture(item, idx === state.currentVocabIdx);
+          const plaque = new THREE.Mesh(
+            new THREE.BoxGeometry(1.16, 0.64, 0.08),
+            new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.05 })
+          );
+          const baseY = 0.72 + (idx % 2) * 0.45;
+          plaque.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
+          plaque.userData = {
+            nodeId: 'vocab',
+            vocabIdx: idx,
+            orbitAngle: angle,
+            orbitRadius: radius,
+            baseY: baseY
+          };
+          vocabGroup.add(plaque);
+          interactiveMeshes.push(plaque);
+          vocab3DPlaques.push(plaque);
+        });
+      }
+
+      function highlight3DVocabPlaque(selectedIdx) {
+        const list = LESSON_DATA.vocab.vocabList;
+        vocab3DPlaques.forEach((plaque, idx) => {
+          const isSel = idx === selectedIdx;
+          if (plaque.material.map) plaque.material.map.dispose();
+          plaque.material.map = createVocabPlaqueTexture(list[idx], isSel);
+          plaque.material.needsUpdate = true;
+          const s = isSel ? 1.24 : 1.0;
+          plaque.scale.set(s, s, s);
+        });
+      }
+
+      function buildDynamicSquareTile() {
+        const side = Math.sqrt(Math.max(0, state.labAreaA));
+        const s = side * 0.52;
+        const geo = new THREE.BoxGeometry(1, 0.14, 1);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.85,
+          roughness: 0.3
+        });
+        dynamicSquareMesh = new THREE.Mesh(geo, mat);
+        dynamicSquareMesh.position.set(0, -2.3, 0);
+        dynamicSquareMesh.scale.set(s, 1, s);
+
+        const border = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0xb45309 })
+        );
+        dynamicSquareMesh.add(border);
+        scene.add(dynamicSquareMesh);
+      }
+
+      function updateLabArea(val) {
+        state.labAreaA = val;
+        if (dynamicSquareMesh) {
+          if (val <= 0) {
+            dynamicSquareMesh.visible = false;
+          } else {
+            dynamicSquareMesh.visible = true;
+            const s = Math.sqrt(val) * 0.52;
+            dynamicSquareMesh.scale.set(s, 1, s);
+          }
+        }
+        renderDrawer();
+      }
+
+      function updateLabIdentity(val) {
+        state.labIdentityA = val;
+        renderDrawer();
+      }
+
+      function build3DNodeBadges() {
+        const layer = document.getElementById('labels-layer');
+        if (!layer) return;
+        layer.innerHTML = '';
+        badgeElements = {};
+
+        NODE_CONFIGS.forEach(cfg => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `node-badge px-3 py-1 rounded-full text-xs font-extrabold shadow-md border-2 ${cfg.badgeColor} whitespace-nowrap`;
+          btn.setAttribute('data-action', 'focus-node');
+          btn.setAttribute('data-node', cfg.id);
+          layer.appendChild(btn);
+          badgeElements[cfg.id] = btn;
+        });
+        update3DNodeBadges();
+      }
+
+      function update3DNodeBadges() {
+        NODE_CONFIGS.forEach(cfg => {
+          const el = badgeElements[cfg.id];
+          if (!el) return;
+          el.textContent = state.langMode === 'vi' ? cfg.labelVi : cfg.labelEn;
+        });
+      }
+
+      function focusNode(nodeId) {
+        state.activeNodeId = nodeId;
+        const targetNodeForCamera = nodeId === 'lab' ? 'core' : nodeId;
+        const cfg = NODE_CONFIGS.find(c => c.id === targetNodeForCamera);
+
+        if (cfg) {
+          cameraTargetPos.copy(cfg.camOffset);
+          const xOffset = window.innerWidth > 768 && state.drawerOpen ? 1.35 : 0;
+          controlsTargetPos.set(cfg.pos.x + xOffset, cfg.pos.y, cfg.pos.z);
+          isCameraTransitioning = true;
+        }
+
+        document.querySelectorAll('.node-nav-btn').forEach(btn => {
+          btn.classList.remove('ring-2', 'ring-offset-1', 'ring-indigo-500');
+        });
+        const navBtn = document.getElementById('nav-' + nodeId);
+        if (navBtn) {
+          navBtn.classList.add('ring-2', 'ring-offset-1', 'ring-indigo-500');
+        }
+
+        if (!state.drawerOpen) {
+          toggleDrawer();
+        }
+        renderDrawer();
+      }
+
+      function onCanvasPointerDown(event) {
+        if (!raycaster || !camera || !renderer) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        if (hits.length > 0) {
+          const data = hits[0].object.userData;
+          if (!data || !data.nodeId) return;
+
+          if (typeof data.vocabIdx === 'number') {
+            state.vocabViewMode = 'deck';
+            state.currentVocabIdx = data.vocabIdx;
+            state.isDeckFlipped = false;
+            highlight3DVocabPlaque(data.vocabIdx);
+            focusNode('vocab');
+            if (state.autoRead) {
+              speakVocabItem(data.vocabIdx, false);
+            }
+            return;
+          }
+
+          focusNode(data.nodeId);
+          const sec = LESSON_DATA[data.nodeId];
+          if (sec && state.autoRead) {
+            speakText(state.langMode === 'vi' ? sec.titleVi : sec.titleEn, state.langMode === 'vi' ? 'vi-VN' : 'en-US');
+          }
+        }
+      }
+
+      function onWindowResize() {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      function updateProjectedBadges() {
+        if (!camera) return;
+        const tempV = new THREE.Vector3();
+        NODE_CONFIGS.forEach(cfg => {
+          const group = nodeGroups[cfg.id];
+          const el = badgeElements[cfg.id];
+          if (!group || !el) return;
+
+          tempV.copy(group.position);
+          tempV.y += cfg.id === 'core' ? 1.55 : 1.95;
+          tempV.project(camera);
+
+          if (tempV.z > 1) {
+            el.style.display = 'none';
+            return;
+          }
+          el.style.display = 'block';
+          const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+          const y = (-tempV.y * 0.5 + 0.5) * window.innerHeight;
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+        });
+      }
+
+      // =========================================================================
+      // 5. GLOBAL EVENT DELEGATION (ZERO INLINE ONCLICK SYNTAX ERRORS)
+      // =========================================================================
+      function setupEventDelegation() {
+        document.addEventListener('click', (event) => {
+          const target = event.target.closest('[data-action]');
+          if (!target) return;
+
+          const action = target.getAttribute('data-action');
+
+          if (action === 'set-lang') {
+            setLangMode(target.getAttribute('data-lang'));
+          } else if (action === 'toggle-rate') {
+            state.speechRate = state.speechRate === 1.0 ? 0.75 : 1.0;
+            document.getElementById('rate-label').textContent =
+              state.speechRate === 1.0 ? '1.0x' : '0.75x';
+            showToast(
+              state.speechRate === 0.75
+                ? '🐢 Chế độ đọc chậm luyện phát âm (0.75x)'
+                : '⚡ Tốc độ đọc tiêu chuẩn (1.0x)'
+            );
+          } else if (action === 'toggle-autoread') {
+            state.autoRead = !state.autoRead;
+            const btn = document.getElementById('btn-autoread');
+            const lbl = document.getElementById('autoread-label');
+            if (state.autoRead) {
+              btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-xs font-bold shadow-xs transition';
+              lbl.textContent = state.langMode === 'vi' ? 'Tự đọc: BẬT' : 'Auto: ON';
+            } else {
+              btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold transition';
+              lbl.textContent = state.langMode === 'vi' ? 'Tự đọc: TẮT' : 'Auto: OFF';
+            }
+          } else if (action === 'reset-camera') {
+            focusNode('core');
+          } else if (action === 'toggle-drawer') {
+            toggleDrawer();
+          } else if (action === 'focus-node') {
+            const nId = target.getAttribute('data-node');
+            focusNode(nId);
+            const sec = LESSON_DATA[nId];
+            if (sec && state.autoRead) {
+              speakText(state.langMode === 'vi' ? sec.titleVi : sec.titleEn, state.langMode === 'vi' ? 'vi-VN' : 'en-US');
+            }
+          } else if (action === 'read-section') {
+            readCurrentSection();
+          } else if (action === 'speak-card') {
+            speakCardById(target.getAttribute('data-card-id'));
+          } else if (action === 'toggle-card-trans') {
+            const cId = target.getAttribute('data-card-id');
+            state.revealedCards[cId] = !state.revealedCards[cId];
+            renderDrawer();
+          } else if (action === 'vocab-mode') {
+            state.vocabViewMode = target.getAttribute('data-mode');
+            renderDrawer();
+          } else if (action === 'speak-vocab') {
+            event.stopPropagation();
+            const idx = parseInt(target.getAttribute('data-idx'), 10);
+            const isFull = target.getAttribute('data-full') === '1';
+            speakVocabItem(idx, isFull);
+          } else if (action === 'flip-deck-card') {
+            state.isDeckFlipped = !state.isDeckFlipped;
+            const cardEl = document.getElementById('active-flashcard');
+            if (cardEl) cardEl.classList.toggle('is-flipped', state.isDeckFlipped);
+            if (state.autoRead) {
+              const item = LESSON_DATA.vocab.vocabList[state.currentVocabIdx];
+              if (item) {
+                if (state.isDeckFlipped) {
+                  speakText(state.langMode === 'vi' ? `${item.vi}. ${item.exVi}` : item.exEn, state.langMode === 'vi' ? 'vi-VN' : 'en-US');
+                } else {
+                  speakText(item.en, 'en-US');
+                }
+              }
+            }
+          } else if (action === 'prev-vocab' || action === 'next-vocab' || action === 'select-vocab') {
+            const total = LESSON_DATA.vocab.vocabList.length;
+            if (action === 'prev-vocab') {
+              state.currentVocabIdx = (state.currentVocabIdx - 1 + total) % total;
+            } else if (action === 'next-vocab') {
+              state.currentVocabIdx = (state.currentVocabIdx + 1) % total;
+            } else {
+              state.currentVocabIdx = parseInt(target.getAttribute('data-idx'), 10);
+            }
+            state.isDeckFlipped = false;
+            highlight3DVocabPlaque(state.currentVocabIdx);
+            renderDrawer();
+            if (state.autoRead) {
+              speakVocabItem(state.currentVocabIdx, false);
+            }
+          } else if (action === 'flip-grid-card') {
+            const idx = parseInt(target.getAttribute('data-idx'), 10);
+            state.flippedGridCards[idx] = !state.flippedGridCards[idx];
+            renderDrawer();
+            if (state.autoRead) {
+              const item = LESSON_DATA.vocab.vocabList[idx];
+              if (item) {
+                if (state.flippedGridCards[idx]) {
+                  speakText(state.langMode === 'vi' ? `${item.vi}. ${item.exVi}` : item.exEn, state.langMode === 'vi' ? 'vi-VN' : 'en-US');
+                } else {
+                  speakText(item.en, 'en-US');
+                }
+              }
+            }
+          } else if (action === 'speak-lab-a') {
+            const a = state.labAreaA;
+            if (a < 0) {
+              speakText(
+                state.langMode === 'vi'
+                  ? `Số âm ${a} không có căn bậc hai.`
+                  : `Negative ${Math.abs(a)} has no square root.`,
+                state.langMode === 'vi' ? 'vi-VN' : 'en-US'
+              );
+            } else {
+              const sq = Number.isInteger(Math.sqrt(a)) ? Math.sqrt(a) : Math.sqrt(a).toFixed(2);
+              speakText(
+                state.langMode === 'vi'
+                  ? `Khi diện tích a bằng ${a}, căn bậc hai số học là ${sq}.`
+                  : `When square area a equals ${a}, the principal square root is ${sq}.`,
+                state.langMode === 'vi' ? 'vi-VN' : 'en-US'
+              );
+            }
+          } else if (action === 'answer-quiz') {
+            const qIdx = parseInt(target.getAttribute('data-q'), 10);
+            const oIdx = parseInt(target.getAttribute('data-o'), 10);
+            const q = QUIZ_QUESTIONS[qIdx];
+            if (!q) return;
+            const isCorrect = !!q.options[oIdx].correct;
+            state.quizAnswers[qIdx] = { chosenIdx: oIdx, isCorrect };
+            renderDrawer();
+            if (isCorrect) {
+              speakText(state.langMode === 'vi' ? q.expVi : q.expEn, state.langMode === 'vi' ? 'vi-VN' : 'en-US');
+            }
+          }
+        });
+
+        // Keyboard shortcuts for Flashcard Deck navigation
+        window.addEventListener('keydown', (e) => {
+          if (state.activeNodeId === 'vocab' && state.vocabViewMode === 'deck') {
+            const total = LESSON_DATA.vocab.vocabList.length;
+            if (e.key === 'ArrowRight') {
+              state.currentVocabIdx = (state.currentVocabIdx + 1) % total;
+              state.isDeckFlipped = false;
+              highlight3DVocabPlaque(state.currentVocabIdx);
+              renderDrawer();
+              if (state.autoRead) speakVocabItem(state.currentVocabIdx, false);
+            } else if (e.key === 'ArrowLeft') {
+              state.currentVocabIdx = (state.currentVocabIdx - 1 + total) % total;
+              state.isDeckFlipped = false;
+              highlight3DVocabPlaque(state.currentVocabIdx);
+              renderDrawer();
+              if (state.autoRead) speakVocabItem(state.currentVocabIdx, false);
+            } else if (e.key === ' ') {
+              e.preventDefault();
+              state.isDeckFlipped = !state.isDeckFlipped;
+              const cardEl = document.getElementById('active-flashcard');
+              if (cardEl) cardEl.classList.toggle('is-flipped', state.isDeckFlipped);
+            }
+          }
+        });
+      }
+
+      // =========================================================================
+      // 6. ANIMATION LOOP & SAFE INITIALIZATION
+      // =========================================================================
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (!renderer || !scene || !camera) return;
+
+        const elapsed = clock.getElapsedTime();
+
+        NODE_CONFIGS.forEach((cfg, idx) => {
+          const group = nodeGroups[cfg.id];
+          if (!group) return;
+
+          const activeCamNode = state.activeNodeId === 'lab' ? 'core' : state.activeNodeId;
+          const isSelected = activeCamNode === cfg.id;
+          const targetScale = isSelected ? 1.13 : 1.0;
+          group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.08);
+
+          group.position.y = group.userData.baseY + Math.sin(elapsed * 1.8 + idx) * 0.13;
+
+          if (cfg.id === 'core') {
+            group.children[0].rotation.y = elapsed * 0.38;
+            if (group.userData.rings) {
+              group.userData.rings[0].rotation.z = elapsed * 0.55;
+              group.userData.rings[1].rotation.x = elapsed * 0.45;
+            }
+          } else if (group.userData.emblem) {
+            group.userData.emblem.rotation.y = elapsed * 0.72 + idx;
+          }
+
+          if (cfg.id === 'vocab' && vocab3DPlaques.length > 0) {
+            vocab3DPlaques.forEach((plaque, pIdx) => {
+              const ang = plaque.userData.orbitAngle + elapsed * 0.24;
+              const r = plaque.userData.orbitRadius;
+              plaque.position.x = Math.cos(ang) * r;
+              plaque.position.z = Math.sin(ang) * r;
+              plaque.position.y = plaque.userData.baseY + Math.sin(elapsed * 2 + pIdx) * 0.1;
+              plaque.lookAt(camera.position);
+            });
+          }
+        });
+
+        if (isCameraTransitioning) {
+          camera.position.lerp(cameraTargetPos, 0.06);
+          if (controls) {
+            controls.target.lerp(controlsTargetPos, 0.06);
+          } else {
+            camera.lookAt(controlsTargetPos);
+          }
+          if (camera.position.distanceTo(cameraTargetPos) < 0.05) {
+            isCameraTransitioning = false;
+          }
+        }
+
+        if (controls) controls.update();
+        updateProjectedBadges();
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        setupEventDelegation();
+        init3D();
+        setLangMode('bi');
+        focusNode('core');
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
